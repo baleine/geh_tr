@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kopfsport</title>
-<meta name="claude:search" content="Gehirntraining mit fünf kurzen Spielen: Stroop, Felder merken, Zahlen rückwärts, Kopfrechnen und 2-Back. Mit Tagesmix, Bestwerten und bunten Spielkacheln.">
+<meta name="claude:search" content="Gehirntraining mit zehn kurzen Spielen, darunter Stroop, 2-Back, Kopfrechnen, Schulte-Tafel, Wortgedächtnis und Zahlenreihen. Mit Tagesmix, Bestwerten und bunten Spielkacheln.">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#eef1ff;--card:#fff;--ink:#1d1b4b;--soft:#5b5a80;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
@@ -37,9 +37,43 @@ stroop:['Farbchaos','Tippe die Schriftfarbe, nicht das Wort. 45 Sekunden.','#ffd
 felder:['Lichterpfad','Merke dir die Reihenfolge der Felder.','#8ecbff',felder],
 zahlen:['Rückwärtsgang','Gib die Zahlen in umgekehrter Reihenfolge ein.','#ffadc6',zahlen],
 rechnen:['Rechensprint','So viele Aufgaben wie möglich in 45 Sekunden.','#9ee6b8',rechnen],
-nback:['Zwei zurück','Gleicher Buchstabe wie vor zwei Schritten?','#c9b6ff',nback]};
+nback:['Zwei zurück','Gleicher Buchstabe wie vor zwei Schritten?','#c9b6ff',nback],
+schulte:['Zahlenjagd','Tippe die Zahlen von 1 bis 25 der Reihe nach an.','#ffc49b',schulte],
+flanker:['Pfeilfokus','In welche Richtung zeigt der mittlere Pfeil?','#a8e6e2',flanker],
+ampel:['Ampelreflex','Tippe bei Grün, halte bei Rot still.','#d4ef8f',ampel],
+worte:['Wortkoffer','Merke dir zehn Wörter und finde sie wieder.','#f5b8f0',worte],
+reihen:['Musterdetektiv','Welche Zahl setzt die Reihe fort?','#ffe58a',reihen]};
+const mischen=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
+function schulte(){let n=1;const t0=Date.now();
+screen(`<div class="g" style="grid-template-columns:repeat(5,1fr);gap:6px">${mischen([...Array(25).keys()]).map(i=>`<button class="cell" style="padding:0">${i+1}</button>`).join('')}</div>`);info('Gesucht: 1');
+app.querySelectorAll('.cell').forEach(b=>b.onclick=()=>{if(+b.textContent!==n)return;b.classList.add('ok');if(++n>25){const s=Math.round((Date.now()-t0)/1000);done(Math.max(0,120-s),`Punkte (${s} Sekunden gebraucht)`)}else info('Gesucht: '+n)})}
+function flanker(){let s=0,d;
+screen(`<div class="big" id="w"></div><div class="g" style="grid-template-columns:1fr 1fr"><button id="li">← Links</button><button id="re">Rechts →</button></div><p id="f">&nbsp;</p>`);
+const next=()=>{d=R(2);const a=R(2),p=x=>x?'→':'←';$('w').textContent=p(a)+p(a)+p(d)+p(a)+p(a)};
+const tip=x=>{const ok=x===d;s=Math.max(0,s+(ok?1:-1));$('f').textContent=ok?'Richtig':'Daneben, ein Punkt Abzug';next()};
+$('li').onclick=()=>tip(0);$('re').onclick=()=>tip(1);document.onkeydown=e=>{if(e.key==='ArrowLeft')tip(0);if(e.key==='ArrowRight')tip(1)};
+next();countdown(45,()=>done(s,'Punkte'))}
+function ampel(){let i=0,s=0,go,hit;
+screen(`<button id="p" class="big" style="width:100%;height:220px">Gleich geht’s los</button>`);
+const p=$('p');p.onpointerdown=()=>{if(go!==undefined)hit=true};
+function step(){if(go!==undefined&&hit===go)s++;if(i===30)return done(Math.round(s/30*100),'Prozent richtig');
+go=undefined;p.className='big';p.textContent='';later(()=>{i++;go=Math.random()<.75;hit=false;p.className='big '+(go?'ok':'no');p.textContent=go?'Tippen!':'Stopp';info(i+' von 30');later(step,750)},300+R(500))}
+later(step,1000)}
+function worte(){const all=mischen('Apfel Brücke Wolke Geige Tiger Kerze Insel Löffel Garten Rakete Feder Anker Pilz Spiegel Koffer Leiter Muschel Trommel Zelt Fuchs Lampe Berg Schlüssel Honig'.split(' ')),ziel=all.slice(0,10);
+screen(`<p>Präge dir diese Wörter ein.</p><div class="g" style="grid-template-columns:1fr 1fr">${ziel.map(w=>`<b>${w}</b>`).join('')}</div>`);
+countdown(20,()=>{screen(`<p>Welche Wörter waren dabei?</p><div class="g" style="grid-template-columns:1fr 1fr">${mischen(all.slice(0,20)).map(w=>`<button class="w">${w}</button>`).join('')}</div><button id="ok">Auswertung</button>`);
+app.querySelectorAll('.w').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
+$('ok').onclick=()=>{let s=0;app.querySelectorAll('.w.on').forEach(b=>s+=ziel.includes(b.textContent)?1:-1);done(Math.max(0,s),'von 10 Punkten (falsche Wörter zählen als Abzug)')}})}
+function reihen(){let i=0,s=0;
+function round(){const t=R(4),a=1+R(9),d=2+R(6);let z=[a];
+if(t===3)z=[a,d];
+for(let k=z.length;k<6;k++)z.push(t===0?z[k-1]+d:t===1?z[k-1]*2:t===2?z[k-1]+d+k:z[k-1]+z[k-2]);
+const sol=z.pop();
+screen(`<div class="big" style="font-size:2rem">${z.join(', ')}, ?</div><div class="g" style="grid-template-columns:1fr 1fr">${mischen([sol,sol+1+R(3),sol-1-R(3),sol+d+3]).map(x=>`<button class="o">${x}</button>`).join('')}</div>`);info(`${i+1} von 8`);
+const o=[...app.querySelectorAll('.o')];o.forEach(b=>b.onclick=()=>{o.forEach(x=>{x.onclick=null;if(+x.textContent===sol)x.classList.add('ok')});if(+b.textContent===sol)s++;else b.classList.add('no');later(()=>++i<8?round():done(s,'von 8 richtig'),1200)})}
+round()}
 function home(){clear();mix=[];
-app.innerHTML=`<h1>Kopfsport</h1><p class="l">${data.days?`${data.days} Trainingstag${data.days>1?'e':''} bisher.`:'Fünf Übungen, je etwa eine Minute.'}</p><button class="tile" style="background:#ff9f1c" id="mix">Tagesmix starten<small>Drei zufällige Spiele nacheinander</small></button>`+
+app.innerHTML=`<h1>Kopfsport</h1><p class="l">${data.days?`${data.days} Trainingstag${data.days>1?'e':''} bisher.`:'Zehn kurze Übungen.'}</p><button class="tile" style="background:#ff9f1c" id="mix">Tagesmix starten<small>Drei zufällige Spiele nacheinander</small></button>`+
 Object.entries(G).map(([k,g])=>`<button class="tile" style="background:${g[2]}" data-k="${k}">${g[0]}<small>${g[1]} Bestwert: ${data[k]??'noch keiner'}</small></button>`).join('');
 app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>intro(b.dataset.k));
 document.getElementById('mix').onclick=()=>{mix=Object.keys(G).sort(()=>Math.random()-.5).slice(0,3);intro(mix.shift())}}
